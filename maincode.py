@@ -189,6 +189,8 @@ def condition(height, start, cur, end, content):
             i += 1
             continue
         word = fmt_result
+        # Use cur2 if formatting changed cur (for -> marker)
+        cur = cur2
         wordwid = getwordpix(word)
         widthafterpaste = cur + wordwid + 70
         # If the word is too large for the remaining space, move to next line
