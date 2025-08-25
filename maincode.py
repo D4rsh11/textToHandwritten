@@ -107,8 +107,17 @@ def formatting(word, leng, start, cur, ecfnd):
     global height
     if leng >= 2:
         if word[:2] == "^^":
+            # Center and justify the line after ^^
             word = word[2:]
-            cur += (2418 - int(getwordpix(word) / 2))
+            words = word.split('_') if '_' in word else word.split()
+            total_word_width = sum(getwordpix(w) for w in words)
+            num_spaces = max(len(words) - 1, 1)
+            line_width = 2418
+            # Calculate extra space for justification
+            extra_space = max(line_width - total_word_width, 0)
+            space_between = extra_space // num_spaces if num_spaces > 0 else 0
+            # Store justification info in a tuple
+            return (words, space_between, (line_width - total_word_width) // 2), cur
         if word[:2] == "->":
             word = word[2:]
             cur += 400
@@ -152,7 +161,8 @@ def checktag(content, i, height, start, cur, end):
 def condition(height, start, cur, end, content):
     global arr, back
     first = 1
-    for i in range(0, len(content)):
+    i = 0
+    while i < len(content):
         word = content[i]
         ind = checktag(content, i, height, start, cur, end)
         if ind:
@@ -160,9 +170,31 @@ def condition(height, start, cur, end, content):
             continue
         halfword = 0
         leng = len(word)
-        word, cur = formatting(word, leng, start, cur, end)
+        fmt_result, cur2 = formatting(word, leng, start, cur, end)
+        # If formatting returns justification info (tuple), handle it
+        if isinstance(fmt_result, tuple) and len(fmt_result) == 3:
+            words, space_between, left_pad = fmt_result
+            cur = start + left_pad
+            for idx, w in enumerate(words):
+                for letter in w:
+                    if letter == "#":
+                        cur, height = getnewline(start, cur, end, height)
+                        continue
+                    if letter in arr:
+                        letter_img = getname(letter)
+                        cur = pasteimg(letter_img, cur, height)
+                # Add justified space between words
+                if idx < len(words) - 1:
+                    cur += space_between
+            i += 1
+            continue
+        word = fmt_result
         wordwid = getwordpix(word)
         widthafterpaste = cur + wordwid + 70
+        # If the word is too large for the remaining space, move to next line
+        if wordwid + 70 > end - cur:
+            cur, height = getnewline(start, cur, end, height)
+            widthafterpaste = cur + wordwid + 70
         cur += 60 + random.randint(0, 35)
         if widthafterpaste > end:
             diff = widthafterpaste - end
@@ -182,6 +214,7 @@ def condition(height, start, cur, end, content):
                 if halfword and cur + random.randint(200, 280) >= end:
                     cur, height = getnewline(start, cur, end, height)
                 cur = pasteimg(letter, cur, height)
+        i += 1
     return start, cur, end, height
 
 def readfile():
